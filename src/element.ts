@@ -17,6 +17,8 @@
  *   locale      `fr` (default) | `en`
  *   theme       `light` | `dark`. Omitted follows prefers-color-scheme.
  *   strings     JSON overriding any i18n key.
+ *   page        the address to report. Omitted sends the current one, without
+ *               its query string or fragment.
  *
  * Emits `genie-submit` (detail: the payload) after a successful send.
  */
@@ -61,6 +63,9 @@ function esc(value: string): string {
     .replace(/'/g, '&#39;')
 }
 
+/** The states of the screenshot row. Each replaces the last, so focus moves along. */
+const SHOT_CONTROLS = '[data-act="shoot"], [data-act="unshot"], [data-shot-busy]'
+
 export class GenieFeedback extends HTMLElement {
   static get observedAttributes(): string[] {
     return ['locale', 'strings']
@@ -74,6 +79,8 @@ export class GenieFeedback extends HTMLElement {
   private shot: string | null = null
   private shotFailed = false
   private capturing = false
+  /** Changes when the panel closes, so a capture still running then is dropped. */
+  private captureRun = 0
   private sending = false
   private picks: Picked[] = []
   private pickBoxes: Bounds[] = []
@@ -116,13 +123,10 @@ export class GenieFeedback extends HTMLElement {
 
   private setOpen(next: boolean): void {
     this.open = next
-    if (next) {
-      // Capture on open so the picture shows the page as the reporter saw it,
-      // before the dialog covered it.
-      if (!this.shot && !this.capturing) {
-        void this.runCapture()
-      }
-    } else {
+    if (!next) {
+      // The picture and the picks belong to the page they were taken on. Kept
+      // past a close, they could leave with a report written about another one.
+      this.dropAttachments()
       this.stopPicking()
       this.dictation?.stop()
       this.dictation = null
@@ -130,11 +134,25 @@ export class GenieFeedback extends HTMLElement {
     this.render()
   }
 
+  private dropAttachments(): void {
+    this.captureRun++
+    this.capturing = false
+    this.shot = null
+    this.shotFailed = false
+    this.picks = []
+    this.pickBoxes = []
+  }
+
+  /** Only ever called from a press: opening the panel takes no picture. */
   private async runCapture(): Promise<void> {
+    const run = ++this.captureRun
     this.capturing = true
     this.shotFailed = false
     this.render()
     const result = await capture(this)
+    if (run !== this.captureRun) {
+      return
+    }
     this.shot = result.dataUrl
     this.shotFailed = result.failed
     this.capturing = false
@@ -211,7 +229,7 @@ export class GenieFeedback extends HTMLElement {
     const payload: Payload = {
       type: this.type,
       message: this.message.trim(),
-      page: this.getAttribute('page') ?? window.location.href,
+      page: this.getAttribute('page') ?? window.location.origin + window.location.pathname,
       ...(this.shot ? { screenshot: this.shot } : {}),
       ...(this.picks.length > 0 ? { picks: this.picks } : {}),
     }
@@ -229,9 +247,6 @@ export class GenieFeedback extends HTMLElement {
       this.dispatchEvent(new CustomEvent('genie-submit', { detail: payload, bubbles: true }))
       this.message = ''
       this.type = 'bug'
-      this.shot = null
-      this.picks = []
-      this.pickBoxes = []
       this.sending = false
       this.setOpen(false)
       this.showToast(this.s.thanks, false)
@@ -259,7 +274,51 @@ export class GenieFeedback extends HTMLElement {
       (this.hover ? box(this.hover, false) : '')
   }
 
+  /**
+   * `render` rebuilds every control, which drops the focus and the cursor of
+   * someone typing. Note where they were; the returned function puts them back.
+   * Nothing focused in the widget means nothing to restore, so a render never
+   * takes the focus from the host page.
+   */
+  private keepPlace(): () => void {
+    const active = this.root.activeElement
+    const scroll = this.root.querySelector('.panel')?.scrollTop ?? 0
+    const act = active?.getAttribute('data-act')
+    const type = active?.getAttribute('data-type')
+    const inShot = active?.matches(SHOT_CONTROLS) ?? false
+    const text =
+      active instanceof HTMLTextAreaElement
+        ? { start: active.selectionStart, end: active.selectionEnd, scroll: active.scrollTop }
+        : null
+
+    return () => {
+      const panel = this.root.querySelector('.panel')
+      if (panel) {
+        panel.scrollTop = scroll
+      }
+      if (text) {
+        const area = this.root.querySelector('textarea')
+        area?.focus({ preventScroll: true })
+        area?.setSelectionRange(text.start, text.end)
+        if (area) {
+          area.scrollTop = text.scroll
+        }
+        return
+      }
+      const same = act
+        ? `button[data-act="${act}"]`
+        : type
+          ? `button[data-type="${type}"]`
+          : null
+      const next =
+        (same ? this.root.querySelector<HTMLElement>(same) : null) ??
+        (inShot ? this.root.querySelector<HTMLElement>(SHOT_CONTROLS) : null)
+      next?.focus({ preventScroll: true })
+    }
+  }
+
   private render(): void {
+    const restorePlace = this.keepPlace()
     const s = this.s
     const picking = this.picker !== null
     const typeLabel: Record<Type, string> = {
@@ -273,19 +332,19 @@ export class GenieFeedback extends HTMLElement {
         `<button class="chip" type="button" data-type="${t}" aria-pressed="${t === this.type}">${esc(typeLabel[t])}</button>`,
     ).join('')
 
-    // Four states, kept distinct: capturing · captured · failed · removed. The
-    // last two look the same to a naive check, which is how a widget ends up
-    // telling you the capture failed before it has been attempted.
+    // Four states, kept distinct: none · capturing · captured · failed. The
+    // first and the last look the same to a naive check, which is how a widget
+    // ends up offering a retry before anything has been attempted.
     const shotRow = this.capturing
-      ? `<div class="shot"><span class="grow">${esc(s.screenshotCapturing)}</span></div>`
+      ? `<div class="shot" tabindex="-1" data-shot-busy><span class="grow">${esc(s.screenshotCapturing)}</span></div>`
       : this.shot
-        ? `<div class="shot"><img src="${esc(this.shot)}" alt="" /><span class="grow">${esc(s.screenshotLabel)}</span>
-             <button class="link" type="button" data-act="unshot">${esc(s.screenshotRemove)}</button></div>`
+        ? `<div class="shot"><img src="${esc(this.shot)}" alt="" /><span class="grow" id="shot-label">${esc(s.screenshotLabel)}</span>
+             <button class="link" type="button" data-act="unshot" aria-describedby="shot-label">${esc(s.screenshotRemove)}</button></div>`
         : this.shotFailed
           ? `<div class="shot failed"><span class="grow">${esc(s.screenshotFailed)}</span>
-               <button class="link" type="button" data-act="reshot">${esc(s.screenshotRetry)}</button></div>`
-          : `<div class="shot"><span class="grow">${esc(s.screenshotLabel)}</span>
-               <button class="link" type="button" data-act="reshot">${esc(s.screenshotRetry)}</button></div>`
+               <button class="link" type="button" data-act="shoot" aria-describedby="shot-note">${esc(s.screenshotRetry)}</button></div>`
+          : `<div class="row">
+               <button class="btn ghost" type="button" data-act="shoot" aria-describedby="shot-note">${esc(s.screenshotAttach)}</button></div>`
 
     const badges =
       this.picks.length > 0
@@ -295,9 +354,12 @@ export class GenieFeedback extends HTMLElement {
         : ''
 
     const voice = speechSupported()
-      ? `<button class="btn ghost" type="button" data-act="voice">${
+      ? `<button class="btn ghost" type="button" data-act="voice" aria-describedby="voice-note">${
           esc(this.dictation ? s.voiceStop : s.voiceStart)
         }</button>`
+      : ''
+    const voiceNote = speechSupported()
+      ? `<p class="desc" id="voice-note">${esc(s.voiceNote)}</p>`
       : ''
 
     const panel = !this.open
@@ -322,10 +384,16 @@ export class GenieFeedback extends HTMLElement {
                <textarea maxlength="${MAX_LENGTH}" placeholder="${esc(s.messagePlaceholder)}"></textarea>
                <span class="count">${this.message.length} / ${MAX_LENGTH}</span>
              </div>
-             ${shotRow}
-             <div class="row">
-               <button class="btn ghost" type="button" data-act="pick">${esc(s.pick)}</button>
-               ${voice}
+             <div class="field">
+               ${shotRow}
+               <p class="desc" id="shot-note">${esc(s.screenshotNote)}</p>
+             </div>
+             <div class="field">
+               <div class="row">
+                 <button class="btn ghost" type="button" data-act="pick">${esc(s.pick)}</button>
+                 ${voice}
+               </div>
+               ${voiceNote}
              </div>
              ${badges}
              <div class="actions">
@@ -351,6 +419,7 @@ export class GenieFeedback extends HTMLElement {
 
     this.wire()
     this.paintOverlays()
+    restorePlace()
   }
 
   private wire(): void {
@@ -388,7 +457,7 @@ export class GenieFeedback extends HTMLElement {
     on('open', () => this.setOpen(!this.open))
     on('close', () => this.setOpen(false))
     on('submit', () => void this.submit())
-    on('reshot', () => void this.runCapture())
+    on('shoot', () => void this.runCapture())
     on('unshot', () => {
       this.shot = null
       this.shotFailed = false

@@ -140,6 +140,10 @@ textarea:focus-visible { outline: 2px solid var(--genie-accent); outline-offset:
   font-size: 12px; text-decoration: underline; color: var(--genie-muted);
 }
 .link:hover { color: var(--genie-ink); }
+/* A finger needs 44px. The negative margin keeps the row at its own height. */
+@media (max-width: 520px) {
+  .shot .link { min-height: 44px; padding: 0 10px; margin: -8px -10px -8px 0; }
+}
 
 .row { display: flex; gap: 8px; align-items: center; }
 .actions { display: flex; gap: 8px; margin-top: 2px; }

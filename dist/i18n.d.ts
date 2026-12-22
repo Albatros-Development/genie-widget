@@ -21,6 +21,8 @@ export interface Strings {
     typeOther: string;
     messageLabel: string;
     messagePlaceholder: string;
+    screenshotAttach: string;
+    screenshotNote: string;
     screenshotLabel: string;
     screenshotCapturing: string;
     screenshotFailed: string;
@@ -32,6 +34,7 @@ export interface Strings {
     picked: string;
     voiceStart: string;
     voiceStop: string;
+    voiceNote: string;
     cancel: string;
     submit: string;
     submitting: string;

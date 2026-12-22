@@ -49,7 +49,7 @@ import 'genie-widget'
 | `locale` | `fr` (default) · `en` |
 | `theme` | `light` · `dark`. Omitted follows `prefers-color-scheme` |
 | `strings` | JSON overriding any i18n key |
-| `page` | override the reported URL |
+| `page` | override the reported address. Omitted sends the current one, without its query string or fragment |
 
 Emits `genie-submit` with the payload after a successful send.
 
@@ -71,9 +71,10 @@ its layout, the host owns its palette.
 
 ## What it does
 
-Type chips · message with counter · **auto screenshot** on open (excludes itself) · **element
-picker** — point at what's wrong · **dictation** via Web Speech, hidden where unsupported ·
-toast · full-screen sheet under 520px.
+Type chips · message with counter · **screenshot** on a press, never on opening (excludes itself),
+removable before sending · **element picker** — point at what's wrong · **dictation** via Web Speech,
+hidden where unsupported · closing without sending drops the screenshot and the picks · toast ·
+full-screen sheet under 520px.
 
 ## Two defects designed out
 

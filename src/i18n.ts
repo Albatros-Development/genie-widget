@@ -23,6 +23,8 @@ export interface Strings {
   typeOther: string
   messageLabel: string
   messagePlaceholder: string
+  screenshotAttach: string
+  screenshotNote: string
   screenshotLabel: string
   screenshotCapturing: string
   screenshotFailed: string
@@ -34,6 +36,7 @@ export interface Strings {
   picked: string
   voiceStart: string
   voiceStop: string
+  voiceNote: string
   cancel: string
   submit: string
   submitting: string
@@ -51,6 +54,9 @@ const FR: Strings = {
   typeOther: 'Autre',
   messageLabel: 'Votre retour',
   messagePlaceholder: 'Décrivez ce qui s’est passé…',
+  screenshotAttach: 'Joindre une capture de la page',
+  screenshotNote:
+    'Elle peut montrer toute la page, même ce qui n’est pas à l’écran. Vous pouvez la retirer avant l’envoi.',
   screenshotLabel: 'Capture d’écran',
   screenshotCapturing: 'Capture en cours…',
   screenshotFailed: 'La capture a échoué.',
@@ -62,6 +68,8 @@ const FR: Strings = {
   picked: 'élément(s) désigné(s)',
   voiceStart: 'Dicter',
   voiceStop: 'Arrêter',
+  voiceNote:
+    'Votre voix peut être envoyée au fournisseur de votre navigateur pour être transcrite.',
   cancel: 'Annuler',
   submit: 'Envoyer',
   submitting: 'Envoi…',
@@ -79,6 +87,9 @@ const EN: Strings = {
   typeOther: 'Other',
   messageLabel: 'Your feedback',
   messagePlaceholder: 'Describe what happened…',
+  screenshotAttach: 'Attach a screenshot of the page',
+  screenshotNote:
+    'It can show the whole page, even parts not on your screen. You can remove it before sending.',
   screenshotLabel: 'Screenshot',
   screenshotCapturing: 'Capturing…',
   screenshotFailed: 'Capture failed.',
@@ -90,6 +101,7 @@ const EN: Strings = {
   picked: 'element(s) selected',
   voiceStart: 'Dictate',
   voiceStop: 'Stop',
+  voiceNote: 'Your voice may be sent to your browser’s provider to be transcribed.',
   cancel: 'Cancel',
   submit: 'Send',
   submitting: 'Sending…',
