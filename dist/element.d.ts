@@ -57,6 +57,13 @@ export declare class GenieFeedback extends HTMLElement {
     private submit;
     /** Outlines follow the pointer, so they repaint without a full re-render. */
     private paintOverlays;
+    /**
+     * `render` rebuilds every control, which drops the focus and the cursor of
+     * someone typing. Note where they were; the returned function puts them back.
+     * Nothing focused in the widget means nothing to restore, so a render never
+     * takes the focus from the host page.
+     */
+    private keepPlace;
     private render;
     private wire;
 }

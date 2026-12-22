@@ -56,7 +56,7 @@ const FR: Strings = {
   messagePlaceholder: 'Décrivez ce qui s’est passé…',
   screenshotAttach: 'Joindre une capture de la page',
   screenshotNote:
-    'Elle peut montrer toute la page, même ce qui n’est pas à l’écran. Vous pourrez la retirer avant l’envoi.',
+    'Elle peut montrer toute la page, même ce qui n’est pas à l’écran. Vous pouvez la retirer avant l’envoi.',
   screenshotLabel: 'Capture d’écran',
   screenshotCapturing: 'Capture en cours…',
   screenshotFailed: 'La capture a échoué.',
