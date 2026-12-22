@@ -17,6 +17,8 @@
  *   locale      `fr` (default) | `en`
  *   theme       `light` | `dark`. Omitted follows prefers-color-scheme.
  *   strings     JSON overriding any i18n key.
+ *   page        the address to report. Omitted sends the current one, without
+ *               its query string or fragment.
  *
  * Emits `genie-submit` (detail: the payload) after a successful send.
  */
@@ -30,6 +32,8 @@ export declare class GenieFeedback extends HTMLElement {
     private shot;
     private shotFailed;
     private capturing;
+    /** Changes when the panel closes, so a capture still running then is dropped. */
+    private captureRun;
     private sending;
     private picks;
     private pickBoxes;
@@ -43,6 +47,8 @@ export declare class GenieFeedback extends HTMLElement {
     disconnectedCallback(): void;
     attributeChangedCallback(): void;
     private setOpen;
+    private dropAttachments;
+    /** Only ever called from a press: opening the panel takes no picture. */
     private runCapture;
     private startPicking;
     private stopPicking;
